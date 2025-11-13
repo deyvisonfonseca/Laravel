@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  # 1. Serviço do Servidor Web (Nginx)
+  nginx:
+    image: nginx:latest
+    container_name: laravel_nginx
+    # Expõe a porta 8000 (Host) para a porta 80 (Nginx)
+    ports:
+      - "8000:80"
+    volumes:
+      # Mapeia o código da sua máquina para o Nginx
+      - .:/var/www/html
+      # Adiciona o arquivo de configuração Nginx (Passo 2 - Configuração)
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d
+    # Garante que o Nginx só inicie depois que o PHP (app) estiver rodando
+    depends_on:
+      - app
+    networks:
+      - laravel-network
+
+  # 2. Serviço do Processador PHP (PHP-FPM)
+  app:
+    # Usa a imagem construída a partir do seu Dockerfile local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: laravel_app
+    volumes:
+      # Mapeamento essencial para rodar o código e manter persistência de logs/cache
+      - .:/var/www/html
+      - ./storage:/var/www/html/storage
+      - ./bootstrap/cache:/var/www/html/bootstrap/cache
+    environment:
+      # Variáveis de ambiente para conexão com o banco de dados
+      DB_HOST: db
+      DB_DATABASE: laravel_db
+      DB_USERNAME: laravel_user
+      DB_PASSWORD: password
+    networks:
+      - laravel-network
+
+  # 3. Serviço do Banco de Dados (MySQL)
+  db:
+    image: mysql:8.0
+    container_name: laravel_db
+    ports:
+      # Expõe a porta do MySQL no host (opcional, para acesso externo)
+      - "3306:3306" 
+    volumes:
+      - dbdata:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: laravel_db
+      MYSQL_USER: laravel_user
+      MYSQL_PASSWORD: password
+    networks:
+      - laravel-network
+
+# Configuração de Volumes para persistência do DB
+volumes:
+  dbdata:
+    driver: local
+
+# Definição da Rede
+networks:
+  laravel-network:
+    driver: bridge
